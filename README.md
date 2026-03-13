@@ -110,13 +110,6 @@ If this made you feel something, share it with someone who needs a moment of cal
 https://whisper-to-the-sky.netlify.app
 ```
 
-&nbsp;
-
-## 📄 License
-
-MIT — free to use, modify and share. Just keep it kind.
-
-&nbsp;
 
 ---
 
