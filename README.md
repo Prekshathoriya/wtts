@@ -8,12 +8,6 @@
 [![Made with Love](https://img.shields.io/badge/Made%20with-Love%20%26%20Hope-ffb3c6?style=for-the-badge)](#)
 [![License MIT](https://img.shields.io/badge/License-MIT-a8d8ff?style=for-the-badge)](#)
 
-&nbsp;
-
-![Whisper to the Sky Banner](https://i.imgur.com/placeholder.png)
-
-&nbsp;
-
 ## ✨ What is this?
 
 **Whisper to the Sky** is a free, open, calming digital space where people from all over the world release their hopes and wishes as glowing lanterns into a shared night sky.
