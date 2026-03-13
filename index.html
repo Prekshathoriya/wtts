@@ -318,6 +318,42 @@
     z-index: 30;
   }
 
+
+  /* Returning user banner */
+  #returning-msg {
+    position: fixed; top: 22px; left: 50%; transform: translateX(-50%);
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic; font-size: clamp(0.85rem, 2.2vw, 1.1rem);
+    color: rgba(255,240,220,0.85);
+    text-shadow: 0 0 18px rgba(180,160,255,0.5);
+    pointer-events: none; opacity: 0;
+    transition: opacity 1.2s ease;
+    z-index: 25; white-space: nowrap;
+    letter-spacing: 0.06em;
+  }
+  /* New wish indicator */
+  #new-wish-indicator {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    padding: 8px 22px;
+    background: rgba(20,18,45,0.72);
+    border: 1px solid rgba(180,160,255,0.18);
+    border-radius: 50px;
+    font-size: 0.76rem; letter-spacing: 0.1em;
+    color: rgba(255,240,220,0.75);
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.8s ease;
+    backdrop-filter: blur(8px);
+    z-index: 25;
+  }
+  /* Warmth memory note inside lantern popup */
+  #popup-warmth {
+    font-size: 0.72rem;
+    color: rgba(255,210,120,0.75);
+    font-style: italic;
+    margin-bottom: 10px;
+    letter-spacing: 0.04em;
+    min-height: 1em;
+  }
   /* Scrollbar hide */
   ::-webkit-scrollbar { display: none; }
 
@@ -386,6 +422,7 @@
 <!-- Lantern popup -->
 <div id="lantern-popup">
   <button id="popup-close">×</button>
+  <div id="popup-warmth"></div>
   <div class="wish-text" id="popup-wish"></div>
   <div class="wish-meta" id="popup-meta"></div>
   <div class="reactions-row">
@@ -397,6 +434,10 @@
 </div>
 
 <!-- Star message -->
+<!-- Returning user banner -->
+<div id="returning-msg"></div>
+<!-- New wish indicator -->
+<div id="new-wish-indicator">✨ A new wish just joined the sky.</div>
 <div id="star-msg"></div>
 
 <!-- Toast -->
@@ -1357,7 +1398,7 @@ function showLanternPopup(l, px, py) {
 
   // Warmth memory
   const warmthEl = document.getElementById('popup-warmth');
-  warmthEl.textContent = state.supportedLanterns.includes(l.id)
+  if (warmthEl) warmthEl.textContent = state.supportedLanterns.includes(l.id)
     ? '🤍 You once sent light to this wish.'
     : '';
 
@@ -1522,6 +1563,7 @@ function checkReturningUser() {
   if (lastVisit && lastVisit !== today) {
     setTimeout(() => {
       const el = document.getElementById('returning-msg');
+      if (!el) return;
       el.textContent = 'Welcome back. The sky remembers you.';
       el.style.opacity = '1';
       setTimeout(() => { el.style.opacity = '0'; }, 5000);
@@ -1659,6 +1701,7 @@ function drawFireflies(t) {
 // ============================================================
 function showNewWishIndicator() {
   const el = document.getElementById('new-wish-indicator');
+  if (!el) return;
   el.style.opacity = '1';
   clearTimeout(el._timer);
   el._timer = setTimeout(() => { el.style.opacity = '0'; }, 3500);
@@ -1705,36 +1748,12 @@ let pointerDown = false;
 let lastPX = 0, lastPY = 0;
 let velX = 0, velY = 0;
 
+// Track pointer start position to distinguish tap vs drag
+let pointerStartX = 0, pointerStartY = 0;
+
 canvas.addEventListener('pointerdown', e => {
-  // Check if click on shooting star
-  const wx = e.clientX + state.camX;
-  const wy = e.clientY + state.camY;
-
-  // Check lantern click
-  let clickedLantern = null;
-  for (const l of state.lanterns) {
-    const lx = l.x - state.camX;
-    const ly = l.y - state.camY;
-    if (Math.hypot(e.clientX - lx, e.clientY - ly) < 22) {
-      clickedLantern = l;
-      break;
-    }
-  }
-  if (clickedLantern) {
-    showLanternPopup(clickedLantern, e.clientX, e.clientY);
-    return;
-  }
-
-  // Check shooting star click
-  for (const ss of state.shootingStars) {
-    const sx = ss.x - state.camX;
-    const sy = ss.y - state.camY;
-    if (Math.hypot(e.clientX - sx, e.clientY - sy) < 30) {
-      showStarMessage();
-      return;
-    }
-  }
-
+  pointerStartX = e.clientX;
+  pointerStartY = e.clientY;
   pointerDown = true;
   lastPX = e.clientX; lastPY = e.clientY;
   velX = 0; velY = 0;
@@ -1751,8 +1770,35 @@ canvas.addEventListener('pointermove', e => {
   lastPX = e.clientX; lastPY = e.clientY;
 });
 
-canvas.addEventListener('pointerup', () => {
+canvas.addEventListener('pointerup', e => {
   pointerDown = false;
+  // Only treat as click if pointer barely moved (not a drag)
+  const moved = Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY);
+  if (moved < 8) {
+    // Check lantern click
+    let clickedLantern = null;
+    for (const l of state.lanterns) {
+      const lx = l.x - state.camX;
+      const ly = l.y - state.camY;
+      if (Math.hypot(e.clientX - lx, e.clientY - ly) < 28) {
+        clickedLantern = l;
+        break;
+      }
+    }
+    if (clickedLantern) {
+      showLanternPopup(clickedLantern, e.clientX, e.clientY);
+      return;
+    }
+    // Check shooting star click
+    for (const ss of state.shootingStars) {
+      const sx = ss.x - state.camX;
+      const sy = ss.y - state.camY;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) < 30) {
+        showStarMessage();
+        return;
+      }
+    }
+  }
   // Momentum
   if (Math.abs(velX) > 1 || Math.abs(velY) > 1) {
     let vx = -velX, vy = -velY;
