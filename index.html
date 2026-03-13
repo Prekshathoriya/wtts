@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whisper to the Sky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Quicksand:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --sky-deep: #1a1b5e;
+    --sky-mid: #3b3e8f;
+    --sky-lavender: #7a5fa8;
+    --sky-peach: #ffd6a5;
+    --sky-rose: #ffb3c6;
+    --gold: #ffd700;
+    --text-soft: rgba(255,240,220,0.9);
+    --text-dim: rgba(255,240,220,0.5);
+    --card-bg: rgba(20,18,45,0.88);
+    --card-border: rgba(180,160,255,0.2);
+  }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a1b5e;
+    font-family: 'Quicksand', sans-serif;
+    color: var(--text-soft);
+    cursor: default;
+    user-select: none;
+  }
+
+  #canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    cursor: grab;
+  }
+  #canvas:active { cursor: grabbing; }
+
+  /* Welcome overlay */
+  #welcome {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(26,27,94,0.97) 0%, rgba(10,9,40,0.99) 100%);
+    z-index: 100;
+    transition: opacity 1.5s ease;
+    flex-direction: column;
+    gap: 20px;
+  }
+  #welcome h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 6vw, 4rem);
+    font-weight: 300;
+    font-style: italic;
+    color: rgba(255,240,220,0.95);
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 40px rgba(180,160,255,0.6);
+  }
+  #welcome p {
+    font-size: clamp(0.85rem, 2vw, 1rem);
+    color: rgba(255,240,220,0.5);
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  #welcome-stars {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  }
+  .w-star {
+    position: absolute; background: white; border-radius: 50%;
+    animation: winkle 3s infinite;
+  }
+  @keyframes winkle {
+    0%,100%{opacity:0.1} 50%{opacity:0.9}
+  }
+  #enter-btn {
+    margin-top: 24px;
+    padding: 14px 40px;
+    background: transparent;
+    border: 1px solid rgba(180,160,255,0.4);
+    border-radius: 50px;
+    color: rgba(255,240,220,0.8);
+    font-family: 'Quicksand', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.4s ease;
+  }
+  #enter-btn:hover {
+    background: rgba(180,160,255,0.1);
+    border-color: rgba(180,160,255,0.7);
+    color: white;
+    box-shadow: 0 0 20px rgba(180,160,255,0.2);
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 20px 24px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .hud-btn {
+    pointer-events: all;
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 20px;
+    background: rgba(20,18,45,0.75);
+    border: 1px solid rgba(180,160,255,0.2);
+    border-radius: 50px;
+    color: rgba(255,240,220,0.85);
+    font-family: 'Quicksand', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(12px);
+    text-transform: uppercase;
+  }
+  .hud-btn:hover {
+    background: rgba(40,35,80,0.9);
+    border-color: rgba(180,160,255,0.5);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+  .hud-btn.primary {
+    background: linear-gradient(135deg, rgba(120,90,200,0.7), rgba(80,60,150,0.7));
+    border-color: rgba(180,160,255,0.4);
+  }
+  .hud-btn.primary:hover {
+    background: linear-gradient(135deg, rgba(140,110,220,0.85), rgba(100,75,180,0.85));
+    box-shadow: 0 8px 30px rgba(120,90,200,0.4);
+  }
+  #online-count {
+    position: fixed; top: 16px; right: 20px;
+    padding: 8px 16px;
+    background: rgba(20,18,45,0.6);
+    border: 1px solid rgba(180,160,255,0.15);
+    border-radius: 50px;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    backdrop-filter: blur(8px);
+    z-index: 20;
+  }
+
+  /* Modal / Cards */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(10,9,40,0.6);
+    backdrop-filter: blur(6px);
+    z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 24px;
+    padding: 36px 40px;
+    max-width: 480px; width: 90%;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 60px rgba(120,90,200,0.1);
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative;
+  }
+  .modal-overlay.open .modal-card { transform: translateY(0) scale(1); }
+  .modal-card h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300; font-style: italic;
+    font-size: 1.7rem;
+    color: rgba(255,240,220,0.95);
+    margin-bottom: 6px;
+  }
+  .modal-card .subtitle {
+    font-size: 0.78rem; color: var(--text-dim);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+  .modal-card label {
+    display: block;
+    font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase;
+    color: rgba(180,160,255,0.7);
+    margin-bottom: 8px;
+  }
+  .modal-card textarea, .modal-card input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(180,160,255,0.2);
+    border-radius: 12px;
+    color: rgba(255,240,220,0.9);
+    font-family: 'Quicksand', sans-serif;
+    font-size: 0.9rem;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    resize: none;
+    margin-bottom: 20px;
+  }
+  .modal-card textarea:focus, .modal-card input:focus {
+    border-color: rgba(180,160,255,0.5);
+    box-shadow: 0 0 0 3px rgba(120,90,200,0.12);
+  }
+  .modal-card textarea { height: 100px; }
+  .fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, rgba(120,90,200,0.8), rgba(80,60,150,0.8));
+    border: 1px solid rgba(180,160,255,0.3);
+    border-radius: 12px;
+    color: rgba(255,240,220,0.95);
+    font-family: 'Quicksand', sans-serif;
+    font-size: 0.85rem; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 8px;
+  }
+  .submit-btn:hover {
+    background: linear-gradient(135deg, rgba(140,110,220,0.9), rgba(100,80,170,0.9));
+    box-shadow: 0 8px 24px rgba(120,90,200,0.35);
+    transform: translateY(-1px);
+  }
+  .close-btn {
+    position: absolute; top: 16px; right: 20px;
+    background: none; border: none;
+    color: var(--text-dim); font-size: 1.4rem;
+    cursor: pointer; line-height: 1;
+    transition: color 0.2s;
+  }
+  .close-btn:hover { color: var(--text-soft); }
+
+  /* Lantern popup */
+  #lantern-popup {
+    position: fixed;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 24px 28px;
+    max-width: 320px; width: 85%;
+    box-shadow: 0 16px 50px rgba(0,0,0,0.6);
+    z-index: 40;
+    transform: scale(0.9); opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events: none;
+  }
+  #lantern-popup.open {
+    transform: scale(1); opacity: 1; pointer-events: all;
+  }
+  #lantern-popup .wish-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic; font-size: 1.15rem; font-weight: 300;
+    color: rgba(255,240,220,0.95);
+    margin-bottom: 12px; line-height: 1.5;
+  }
+  #lantern-popup .wish-meta {
+    font-size: 0.73rem; color: var(--text-dim);
+    letter-spacing: 0.05em; margin-bottom: 18px;
+  }
+  .reactions-row {
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .react-btn {
+    padding: 7px 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(180,160,255,0.2);
+    border-radius: 50px;
+    color: rgba(255,240,220,0.75);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    font-family: 'Quicksand', sans-serif;
+  }
+  .react-btn:hover {
+    background: rgba(180,160,255,0.15);
+    border-color: rgba(180,160,255,0.5);
+    transform: scale(1.05);
+  }
+  #popup-close {
+    position: absolute; top: 12px; right: 16px;
+    background: none; border: none;
+    color: var(--text-dim); font-size: 1.2rem; cursor: pointer;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(20,18,45,0.9);
+    border: 1px solid rgba(180,160,255,0.25);
+    border-radius: 50px;
+    padding: 12px 28px;
+    font-size: 0.82rem; letter-spacing: 0.06em;
+    color: rgba(255,240,220,0.85);
+    opacity: 0; pointer-events: none;
+    transition: all 0.4s ease;
+    z-index: 60;
+    backdrop-filter: blur(12px);
+    text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Shooting star message */
+  #star-msg {
+    position: fixed; top: 30%; left: 50%; transform: translateX(-50%);
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic; font-size: clamp(1rem, 3vw, 1.6rem);
+    color: rgba(255,240,220,0.9);
+    text-shadow: 0 0 20px rgba(255,215,0,0.5);
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.8s ease;
+    text-align: center;
+    z-index: 30;
+  }
+
+  /* Scrollbar hide */
+  ::-webkit-scrollbar { display: none; }
+
+  /* Error msg in form */
+  .form-error {
+    font-size: 0.75rem; color: rgba(255,150,150,0.8);
+    margin-top: -14px; margin-bottom: 14px;
+    letter-spacing: 0.04em;
+  }
+
+  /* Char counter */
+  .char-count {
+    font-size: 0.68rem; color: var(--text-dim);
+    text-align: right; margin-top: -16px; margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Welcome -->
+<div id="welcome">
+  <div id="welcome-stars"></div>
+  <h1>Whisper to the Sky</h1>
+  <p>A place for hopes and quiet wishes</p>
+  <button id="enter-btn">Enter the Night ✦</button>
+</div>
+
+<!-- Canvas -->
+<canvas id="canvas"></canvas>
+
+<!-- Online count -->
+<div id="online-count">✦ <span id="count-num">1</span> soul watching tonight</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div style="display:flex;gap:10px;">
+    <button class="hud-btn" id="find-btn">✦ Find My Lanterns</button>
+  </div>
+  <button class="hud-btn primary" id="wish-btn">✦ Release a Wish</button>
+</div>
+
+<!-- Wish modal -->
+<div class="modal-overlay" id="wish-modal">
+  <div class="modal-card">
+    <button class="close-btn" id="wish-close">×</button>
+    <h2>Release a Wish</h2>
+    <p class="subtitle">Your words float gently into the sky</p>
+    <label for="wish-text">Your wish</label>
+    <textarea id="wish-text" placeholder="I hope..." maxlength="200"></textarea>
+    <div class="char-count"><span id="char-left">200</span> characters remaining</div>
+    <div id="wish-error" class="form-error" style="display:none;"></div>
+    <div class="fields-row">
+      <div>
+        <label for="wish-name">Nickname (optional)</label>
+        <input type="text" id="wish-name" placeholder="Anonymous" maxlength="30">
+      </div>
+      <div>
+        <label for="wish-country">Country (optional)</label>
+        <input type="text" id="wish-country" placeholder="Somewhere" maxlength="30">
+      </div>
+    </div>
+    <button class="submit-btn" id="wish-submit">Release into the Sky ✦</button>
+  </div>
+</div>
+
+<!-- Lantern popup -->
+<div id="lantern-popup">
+  <button id="popup-close">×</button>
+  <div class="wish-text" id="popup-wish"></div>
+  <div class="wish-meta" id="popup-meta"></div>
+  <div class="reactions-row">
+    <button class="react-btn" data-r="alone">🤍 You are not alone</button>
+    <button class="react-btn" data-r="light">✨ Sending light</button>
+    <button class="react-btn" data-r="peace">🌙 Peace to you</button>
+    <button class="react-btn" data-r="hope">🌼 Hope for you</button>
+  </div>
+</div>
+
+<!-- Star message -->
+<div id="star-msg"></div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIGURATION
+// ============================================================
+const FIREBASE_CONFIG = null; // Set your Firebase config here for persistence
+// Without Firebase, the app works in demo/local mode.
+
+const BAD_WORDS = ['nude','naked','sex','porn','fuck','shit','ass','hate','kill','die','abuse','rape','slur','damn','bitch'];
+const STAR_MESSAGES = [
+  "Someone believes in you tonight.",
+  "Your wish matters more than you know.",
+  "You are not alone in this sky.",
+  "Keep hoping. The world is listening.",
+  "Something beautiful is on its way to you.",
+  "Kindness finds its way back to you.",
+  "You belong in this story.",
+  "The night sky holds your wishes safe."
+];
+const REACTIONS = { alone: '🤍', light: '✨', peace: '🌙', hope: '🌼' };
+const LANTERN_COLORS = [
+  {main:'#ffd700',glow:'#ffaa00'},{main:'#ffb3c6',glow:'#ff6b9d'},
+  {main:'#c8a8ff',glow:'#9b59b6'},{main:'#a8d8ff',glow:'#5ba3d9'},
+  {main:'#a8f0c8',glow:'#2ecc71'},{main:'#ffd6a5',glow:'#f39c12'}
+];
+const MAX_WISHES_PER_DAY = 5;
+const WORLD_WIDTH = 6000;
+const GROUND_Y_RATIO = 0.72; // ground at 72% of screen height
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  camX: 0, camY: 0,
+  targetCamX: 0, targetCamY: 0,
+  dragging: false, dragStartX: 0, dragStartY: 0, dragCamX: 0, dragCamY: 0,
+  lanterns: [],
+  stars: [], shootingStars: [], particles: [],
+  groundObjects: [],
+  characters: [],
+  clouds: [],
+  activeLanternId: null,
+  wishesSentToday: parseInt(localStorage.getItem('whisper_count') || '0'),
+  wishesDate: localStorage.getItem('whisper_date') || '',
+  myLanternIds: JSON.parse(localStorage.getItem('whisper_my_lanterns') || '[]'),
+  supportedLanterns: JSON.parse(localStorage.getItem('whisper_supported') || '[]'),
+  nextId: Date.now(),
+  frameCount: 0,
+  onlineCount: 1 + Math.floor(Math.random() * 12),
+  windPhase: 0,
+  windStrength: 0,
+  windTarget: 0,
+  fireflies: [],
+  lakeObjects: []
+};
+
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, groundY;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  groundY = H * GROUND_Y_RATIO;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ============================================================
+// DAILY LIMIT
+// ============================================================
+function checkDailyReset() {
+  const today = new Date().toDateString();
+  if (state.wishesDate !== today) {
+    state.wishesSentToday = 0;
+    state.wishesDate = today;
+    localStorage.setItem('whisper_count', '0');
+    localStorage.setItem('whisper_date', today);
+  }
+}
+
+// ============================================================
+// WORLD GENERATION
+// ============================================================
+function generateStars() {
+  state.stars = [];
+  for (let i = 0; i < 280; i++) {
+    state.stars.push({
+      x: Math.random() * WORLD_WIDTH,
+      y: Math.random() * (groundY - 80),
+      r: Math.random() * 1.8 + 0.3,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.8 + 0.3
+    });
+  }
+}
+
+function generateGround() {
+  state.groundObjects = [];
+  // Spread different zone types across WORLD_WIDTH
+  const zones = [
+    {type:'town', start:0, end:1000},
+    {type:'park', start:1000, end:2000},
+    {type:'lake', start:2000, end:3000},
+    {type:'hill', start:3000, end:4000},
+    {type:'village', start:4000, end:5000},
+    {type:'festival', start:5000, end:6000}
+  ];
+  zones.forEach(z => generateZone(z));
+}
+
+function generateZone(zone) {
+  const n = (zone.end - zone.start);
+  const objects = [];
+
+  if (zone.type === 'town') {
+    addBuildings(objects, zone.start, zone.end, 6, 'town');
+    addLamps(objects, zone.start, zone.end, 8);
+    addTrees(objects, zone.start, zone.end, 5);
+    addBench(objects, zone.start + 200, groundY);
+    addCafe(objects, zone.start + 500);
+  }
+  if (zone.type === 'park') {
+    addTrees(objects, zone.start, zone.end, 12);
+    addFlowers(objects, zone.start, zone.end, 20);
+    addBench(objects, zone.start + 150, groundY);
+    addBench(objects, zone.start + 600, groundY);
+    addLamps(objects, zone.start, zone.end, 5);
+    addPath(objects, zone.start, zone.end);
+  }
+  if (zone.type === 'lake') {
+    addLake(objects, zone.start, zone.end);
+    addTrees(objects, zone.start, zone.end, 6);
+    addBridge(objects, zone.start + 500);
+    addLamps(objects, zone.start, zone.end, 4);
+  }
+  if (zone.type === 'hill') {
+    addHill(objects, zone.start, zone.end);
+    addTrees(objects, zone.start, zone.end, 8);
+    addLamps(objects, zone.start, zone.end, 4);
+  }
+  if (zone.type === 'village') {
+    addBuildings(objects, zone.start, zone.end, 7, 'village');
+    addLamps(objects, zone.start, zone.end, 6);
+    addTrees(objects, zone.start, zone.end, 5);
+    addFlowers(objects, zone.start, zone.end, 10);
+  }
+  if (zone.type === 'festival') {
+    addBuildings(objects, zone.start, zone.end, 5, 'festival');
+    addLanternStands(objects, zone.start, zone.end);
+    addLamps(objects, zone.start, zone.end, 8);
+    addBunting(objects, zone.start, zone.end);
+    addFlowers(objects, zone.start, zone.end, 15);
+  }
+
+  state.groundObjects.push(...objects);
+}
+
+function addBuildings(objects, xStart, xEnd, count, style) {
+  const gap = (xEnd - xStart) / count;
+  for (let i = 0; i < count; i++) {
+    const x = xStart + i * gap + gap * 0.2 + Math.random() * gap * 0.3;
+    const w = 60 + Math.random() * 80;
+    const h = 80 + Math.random() * 120;
+    const colors = style === 'festival'
+      ? ['#e8c4a0','#c8a07a','#d4b896','#e0c8a8']
+      : style === 'village'
+      ? ['#d4c4a0','#c0b080','#b8a878','#d8c8a0']
+      : ['#c8b4d0','#b4a0c4','#a08cb8','#d4c0dc'];
+    objects.push({type:'building', x, y: groundY, w, h,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      roofColor: style==='festival' ? '#e87070' : '#9080b0',
+      windows: Math.floor(Math.random()*4)+2,
+      style
+    });
+  }
+}
+
+function addLamps(objects, xStart, xEnd, count) {
+  const gap = (xEnd - xStart) / count;
+  for (let i = 0; i < count; i++) {
+    objects.push({type:'lamp', x: xStart + i*gap + gap*0.5, y: groundY, phase: Math.random()*Math.PI*2});
+  }
+}
+
+function addTrees(objects, xStart, xEnd, count) {
+  for (let i = 0; i < count; i++) {
+    const x = xStart + Math.random() * (xEnd - xStart);
+    const scale = 0.7 + Math.random() * 0.6;
+    const treeColors = ['#4a7c59','#5a8c69','#3d6b4a','#6aa87a'];
+    objects.push({type:'tree', x, y: groundY, scale, color: treeColors[Math.floor(Math.random()*treeColors.length)]});
+  }
+}
+
+function addFlowers(objects, xStart, xEnd, count) {
+  for (let i = 0; i < count; i++) {
+    const fColors = ['#ffb3c6','#ffd6a5','#c8f0d8','#d8c8ff','#fffacd'];
+    objects.push({type:'flower', x: xStart + Math.random()*(xEnd-xStart), y: groundY,
+      color: fColors[Math.floor(Math.random()*fColors.length)], phase: Math.random()*Math.PI*2});
+  }
+}
+
+function addBench(objects, x, y) {
+  objects.push({type:'bench', x, y});
+}
+
+function addCafe(objects, x) {
+  objects.push({type:'cafe', x, y: groundY});
+}
+
+function addPath(objects, xStart, xEnd) {
+  objects.push({type:'path', x: xStart, y: groundY, w: xEnd - xStart});
+}
+
+function addLake(objects, xStart, xEnd) {
+  objects.push({type:'lake', x: xStart + 100, y: groundY - 20, w: xEnd - xStart - 200, h: 40});
+}
+
+function addBridge(objects, x) {
+  objects.push({type:'bridge', x, y: groundY - 15});
+}
+
+function addHill(objects, xStart, xEnd) {
+  objects.push({type:'hill', x: xStart + (xEnd-xStart)/2, y: groundY, w: xEnd - xStart});
+}
+
+function addLanternStands(objects, xStart, xEnd) {
+  for (let i = 0; i < 8; i++) {
+    objects.push({type:'lanternstand', x: xStart + Math.random()*(xEnd-xStart), y: groundY,
+      phase: Math.random()*Math.PI*2});
+  }
+}
+
+function addBunting(objects, xStart, xEnd) {
+  objects.push({type:'bunting', x: xStart, y: groundY - 80, w: xEnd - xStart});
+}
+
+function generateCharacters() {
+  state.characters = [];
+  const types = ['walker','couple','looker','child','cat','reader','releaser'];
+  for (let i = 0; i < 20; i++) {
+    const type = types[Math.floor(Math.random()*types.length)];
+    state.characters.push({
+      type, x: Math.random() * WORLD_WIDTH,
+      y: groundY + 2,
+      phase: Math.random()*Math.PI*2,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      speed: 0.2 + Math.random()*0.3,
+      color: `hsl(${Math.random()*360},50%,75%)`,
+      bodyColor: `hsl(${Math.random()*360},40%,65%)`
+    });
+  }
+}
+
+function generateClouds() {
+  state.clouds = [];
+  for (let i = 0; i < 8; i++) {
+    state.clouds.push({
+      x: Math.random()*WORLD_WIDTH,
+      y: 60 + Math.random()*120,
+      w: 100 + Math.random()*150, h: 40 + Math.random()*40,
+      speed: 0.08 + Math.random()*0.12,
+      alpha: 0.07 + Math.random()*0.08
+    });
+  }
+}
+
+function spawnDemoLanterns() {
+  const wishes = [
+    {text:"I hope my grandmother gets better soon.", name:"Sofia", country:"Brazil"},
+    {text:"May everyone find warmth tonight.", name:"Yuki", country:"Japan"},
+    {text:"I wish for peace in this world.", name:"Anonymous", country:""},
+    {text:"Sending love to my family far away.", name:"Omar", country:"Egypt"},
+    {text:"Hope tomorrow is a little brighter.", name:"Mia", country:"Germany"},
+    {text:"May the stars guide those who are lost.", name:"Anonymous", country:""},
+    {text:"I hope she knows how much I miss her.", name:"Luca", country:"Italy"},
+    {text:"Wishing health for all.", name:"Priya", country:"India"},
+    {text:"May kindness travel far tonight.", name:"Léa", country:"France"},
+    {text:"I hope I find my purpose.", name:"Anonymous", country:"Canada"},
+    {text:"Light for those who are struggling.", name:"Jin", country:"Korea"},
+    {text:"I hope my dream comes true this year.", name:"Amir", country:"Iran"},
+  ];
+  wishes.forEach((w, i) => {
+    const colorSet = LANTERN_COLORS[i % LANTERN_COLORS.length];
+    const x = 300 + i * 450 + Math.random()*200;
+    const yProgress = 0.3 + Math.random()*0.5;
+    state.lanterns.push({
+      id: 'demo_' + i,
+      x, y: groundY - 200 - yProgress*(groundY-200),
+      targetY: 80 + Math.random()*100,
+      wish: w.text, name: w.name, country: w.country,
+      color: colorSet.main, glow: colorSet.glow,
+      phase: Math.random()*Math.PI*2,
+      swayAmp: 2 + Math.random()*4,
+      reactions: {},
+      alpha: 1, born: Date.now() - i*5000
+    });
+  });
+}
+
+// ============================================================
+// DRAWING FUNCTIONS
+// ============================================================
+function drawSky() {
+  const offset = Math.max(0, -state.camY);
+  const grad = ctx.createLinearGradient(0, -offset*0.3, 0, H);
+  grad.addColorStop(0, '#0d0e3a');
+  grad.addColorStop(0.2, '#1a1b5e');
+  grad.addColorStop(0.45, '#3b3e8f');
+  grad.addColorStop(0.68, '#7a5fa8');
+  grad.addColorStop(0.85, '#c9847f');
+  grad.addColorStop(1, '#ffd6a5');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawStars(t) {
+  state.stars.forEach(s => {
+    const sx = (s.x - state.camX + WORLD_WIDTH) % WORLD_WIDTH;
+    if (sx < -20 || sx > W + 20) return;
+    const sy = s.y - state.camY;
+    if (sy < -10 || sy > groundY + 10) return;
+    const twinkle = 0.4 + 0.6 * Math.sin(s.phase + t * s.speed);
+    const radius = Math.max(0.01, s.r * twinkle);
+    ctx.beginPath();
+    ctx.arc(sx, sy, radius, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,248,230,${twinkle * 0.9})`;
+    ctx.fill();
+  });
+}
+
+function drawShootingStars(t) {
+  // Spawn occasionally
+  if (Math.random() < 0.001 && state.shootingStars.length < 3) {
+    state.shootingStars.push({
+      x: Math.random() * WORLD_WIDTH, y: Math.random() * (groundY * 0.4),
+      vx: 4 + Math.random()*3, vy: 1.5 + Math.random()*2,
+      len: 80 + Math.random()*60, alpha: 1, id: Math.random()
+    });
+  }
+  state.shootingStars = state.shootingStars.filter(ss => ss.alpha > 0.02);
+  state.shootingStars.forEach(ss => {
+    const sx = ss.x - state.camX;
+    const sy = ss.y - state.camY;
+    ctx.save();
+    ctx.globalAlpha = ss.alpha;
+    const grad = ctx.createLinearGradient(sx-ss.len, sy-ss.vy/ss.vx*ss.len, sx, sy);
+    grad.addColorStop(0, 'transparent');
+    grad.addColorStop(1, '#fffde0');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx - ss.len, sy - ss.vy/ss.vx*ss.len);
+    ctx.lineTo(sx, sy);
+    ctx.stroke();
+    ctx.restore();
+    ss.x += ss.vx; ss.y += ss.vy; ss.alpha *= 0.972;
+    ss.x %= WORLD_WIDTH;
+  });
+}
+
+function drawClouds(t) {
+  state.clouds.forEach(c => {
+    c.x = (c.x + c.speed) % WORLD_WIDTH;
+    const cx = c.x - state.camX;
+    if (cx < -c.w - 20 || cx > W + 20) return;
+    const cy = c.y - state.camY;
+    ctx.save();
+    ctx.globalAlpha = c.alpha;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, c.w*0.5);
+    grad.addColorStop(0, 'rgba(200,190,255,1)');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, c.w*0.5, c.h*0.5, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawGround() {
+  const gy = groundY - state.camY;
+  // Main ground
+  const gGrad = ctx.createLinearGradient(0, gy, 0, H);
+  gGrad.addColorStop(0, '#2a1f3d');
+  gGrad.addColorStop(0.3, '#1e1530');
+  gGrad.addColorStop(1, '#160f24');
+  ctx.fillStyle = gGrad;
+  ctx.fillRect(0, gy, W, H - gy + 2);
+
+  // Ground line glow
+  const glowGrad = ctx.createLinearGradient(0, gy-2, 0, gy+12);
+  glowGrad.addColorStop(0, 'rgba(180,140,255,0.4)');
+  glowGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, gy - 2, W, 14);
+}
+
+function drawGroundObjects(t) {
+  const gy = groundY - state.camY;
+  // Sort by x so overlapping looks natural (already sorted by generation order)
+  state.groundObjects.forEach(obj => {
+    const ox = obj.x - state.camX;
+    if (ox < -300 || ox > W + 300) return;
+    const oy = gy;
+    drawObject(obj, ox, oy, t);
+  });
+}
+
+function drawObject(obj, ox, oy, t) {
+  ctx.save();
+  switch(obj.type) {
+    case 'building': drawBuilding(obj, ox, oy, t); break;
+    case 'lamp': drawLamp(obj, ox, oy, t); break;
+    case 'tree': drawTree(obj, ox, oy, t); break;
+    case 'flower': drawFlower(obj, ox, oy, t); break;
+    case 'bench': drawBench(obj, ox, oy); break;
+    case 'cafe': drawCafe(obj, ox, oy, t); break;
+    case 'lake': drawLake(obj, ox, oy, t); break;
+    case 'bridge': drawBridge(obj, ox, oy); break;
+    case 'hill': drawHill(obj, ox, oy); break;
+    case 'lanternstand': drawLanternStand(obj, ox, oy, t); break;
+    case 'bunting': drawBunting(obj, ox, oy); break;
+    case 'path': drawPath(obj, ox, oy); break;
+    case 'owl': drawOwl(obj, ox, oy, t); break;
+    case 'fireflybush': drawFireflyBush(obj, ox, oy, t); break;
+    case 'ownlooker': drawCouple({bodyColor:'#c080a0'}, ox, oy); break;
+    case 'pointer': drawLanternPointer(obj, ox, oy, t); break;
+  }
+  ctx.restore();
+}
+
+function drawBuilding(b, ox, oy, t) {
+  // Body
+  ctx.fillStyle = b.color;
+  ctx.beginPath();
+  ctx.roundRect(ox - b.w/2, oy - b.h, b.w, b.h, [6,6,0,0]);
+  ctx.fill();
+  // Roof
+  ctx.fillStyle = b.roofColor;
+  ctx.beginPath();
+  ctx.moveTo(ox - b.w/2 - 8, oy - b.h);
+  ctx.lineTo(ox, oy - b.h - 30);
+  ctx.lineTo(ox + b.w/2 + 8, oy - b.h);
+  ctx.closePath();
+  ctx.fill();
+  // Windows glow
+  const rows = Math.floor(b.h / 30);
+  const cols = b.windows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const wx = ox - b.w/2 + 12 + c * ((b.w-20)/(cols-1||1));
+      const wy = oy - b.h + 18 + r * 28;
+      const warmth = 0.6 + 0.4*Math.sin(t*0.5 + r*1.3 + c*0.7 + b.windows);
+      ctx.fillStyle = `rgba(255,220,120,${warmth * 0.7})`;
+      ctx.beginPath();
+      ctx.roundRect(wx - 5, wy - 6, 10, 12, 2);
+      ctx.fill();
+      // Glow
+      const g = ctx.createRadialGradient(wx, wy, 0, wx, wy, 14);
+      g.addColorStop(0, `rgba(255,200,80,${warmth*0.25})`);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.fillRect(wx-14, wy-14, 28, 28);
+    }
+  }
+}
+
+function drawLamp(l, ox, oy, t) {
+  // Post
+  ctx.strokeStyle = '#5a4a7a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(ox, oy);
+  ctx.lineTo(ox, oy - 65);
+  ctx.stroke();
+  // Arm
+  ctx.beginPath();
+  ctx.moveTo(ox, oy - 65);
+  ctx.quadraticCurveTo(ox + 12, oy - 72, ox + 18, oy - 68);
+  ctx.stroke();
+  // Lamp head
+  ctx.fillStyle = '#7a6090';
+  ctx.beginPath();
+  ctx.arc(ox + 18, oy - 62, 7, 0, Math.PI*2);
+  ctx.fill();
+  // Glow
+  const flicker = 0.7 + 0.3*Math.sin(t*2.5 + l.phase);
+  const gl = ctx.createRadialGradient(ox+18, oy-62, 0, ox+18, oy-62, 35*flicker);
+  gl.addColorStop(0, `rgba(255,230,150,${flicker*0.45})`);
+  gl.addColorStop(0.5, `rgba(255,200,80,${flicker*0.18})`);
+  gl.addColorStop(1, 'transparent');
+  ctx.fillStyle = gl;
+  ctx.fillRect(ox-20, oy-100, 78, 78);
+}
+
+function drawTree(tr, ox, oy, t) {
+  t = t || 0;
+  const s = tr.scale;
+  const treeSway = (state.windStrength * 0.5 + 0.3) * Math.sin(t*0.6 + tr.x*0.001) * s;
+  // Trunk
+  ctx.fillStyle = '#6b4c2a';
+  ctx.beginPath();
+  ctx.roundRect(ox - 5*s, oy - 30*s, 10*s, 30*s, 2);
+  ctx.fill();
+  // Layers with gentle sway
+  [[0,-30,35],[0,-55,28],[0,-75,20]].forEach(([dx,dy,r], i) => {
+    const sw = treeSway * (i+1) * 0.5;
+    ctx.fillStyle = tr.color;
+    ctx.beginPath();
+    ctx.ellipse(ox+dx*s+sw, oy+dy*s, r*s, r*s*0.85, 0, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function drawFlower(fl, ox, oy, t) {
+  const sway = Math.sin(t * 0.8 + fl.phase) * 1.5;
+  ctx.strokeStyle = '#4a7c3a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(ox, oy);
+  ctx.quadraticCurveTo(ox + sway*2, oy - 10, ox + sway, oy - 18);
+  ctx.stroke();
+  // Petals
+  ctx.fillStyle = fl.color;
+  for (let i = 0; i < 5; i++) {
+    const a = (i/5)*Math.PI*2;
+    ctx.beginPath();
+    ctx.ellipse(ox + Math.cos(a)*5 + sway, oy - 18 + Math.sin(a)*5, 4, 3, a, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffe080';
+  ctx.beginPath();
+  ctx.arc(ox + sway, oy - 18, 2.5, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawBench(b, ox, oy) {
+  ctx.fillStyle = '#8b6530';
+  ctx.beginPath();
+  ctx.roundRect(ox - 22, oy - 18, 44, 6, 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(ox - 20, oy - 26, 40, 5, 2);
+  ctx.fill();
+  ctx.fillStyle = '#6b4c20';
+  [-18, 14].forEach(dx => {
+    ctx.beginPath();
+    ctx.roundRect(ox+dx, oy-18, 5, 18, 2);
+    ctx.fill();
+  });
+}
+
+function drawCafe(c, ox, oy) {
+  // Building
+  ctx.fillStyle = '#d4a47a';
+  ctx.beginPath();
+  ctx.roundRect(ox - 45, oy - 70, 90, 70, [8,8,0,0]);
+  ctx.fill();
+  // Awning
+  ctx.fillStyle = '#c06050';
+  ctx.beginPath();
+  ctx.moveTo(ox - 50, oy - 52);
+  ctx.lineTo(ox + 50, oy - 52);
+  ctx.lineTo(ox + 46, oy - 42);
+  ctx.lineTo(ox - 46, oy - 42);
+  ctx.closePath();
+  ctx.fill();
+  // Window
+  ctx.fillStyle = 'rgba(255,230,180,0.5)';
+  ctx.beginPath();
+  ctx.roundRect(ox - 18, oy - 45, 36, 28, 4);
+  ctx.fill();
+  // Sign
+  ctx.fillStyle = '#fff8e0';
+  ctx.font = '9px Quicksand';
+  ctx.textAlign = 'center';
+  ctx.fillText('☕', ox, oy - 30);
+}
+
+function drawLake(l, ox, oy, t) {
+  const ly = oy - 20;
+  const grad = ctx.createLinearGradient(ox - l.w/2, ly - 20, ox - l.w/2, ly + l.h);
+  grad.addColorStop(0, 'rgba(80,100,180,0.55)');
+  grad.addColorStop(1, 'rgba(40,50,120,0.4)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(ox, ly, l.w/2, l.h/2, 0, 0, Math.PI*2);
+  ctx.fill();
+  // Shimmer
+  for (let i = 0; i < 5; i++) {
+    const sx = ox - l.w/3 + i*(l.w/4) + Math.sin(t*0.5+i)*8;
+    ctx.strokeStyle = `rgba(180,200,255,${0.15 + Math.sin(t+i)*0.1})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx, ly - 6);
+    ctx.lineTo(sx + 15, ly - 6);
+    ctx.stroke();
+  }
+}
+
+function drawBridge(b, ox, oy) {
+  ctx.fillStyle = '#8b6530';
+  ctx.beginPath();
+  ctx.roundRect(ox - 40, oy - 15, 80, 10, 3);
+  ctx.fill();
+  // Arches
+  ctx.strokeStyle = '#7a5a28';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(ox, oy - 5, 20, Math.PI, 0);
+  ctx.stroke();
+  // Rails
+  [-35,-20,-5,10,25,40].forEach(dx => {
+    ctx.fillStyle = '#9a7540';
+    ctx.beginPath();
+    ctx.roundRect(ox+dx, oy-25, 3, 12, 1);
+    ctx.fill();
+  });
+}
+
+function drawHill(h, ox, oy) {
+  const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, h.w/2);
+  g.addColorStop(0, '#3a2d5e');
+  g.addColorStop(1, 'transparent');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(ox, oy + 20, h.w/2, 80, 0, Math.PI, 0);
+  ctx.fill();
+}
+
+function drawLanternStand(ls, ox, oy, t) {
+  ctx.strokeStyle = '#7a6090';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(ox, oy);
+  ctx.lineTo(ox, oy - 55);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ox - 20, oy - 55);
+  ctx.lineTo(ox + 20, oy - 55);
+  ctx.stroke();
+  // Mini lanterns
+  [-20,0,20].forEach(dx => {
+    const swing = Math.sin(t*0.7 + ls.phase + dx*0.1) * 4;
+    ctx.fillStyle = `hsl(${(dx+40)*3},70%,70%)`;
+    ctx.beginPath();
+    ctx.ellipse(ox+dx+swing*0.3, oy-48, 7, 10, swing*0.05, 0, Math.PI*2);
+    ctx.fill();
+    const gl = ctx.createRadialGradient(ox+dx+swing*0.3, oy-48, 0, ox+dx+swing*0.3, oy-48, 20);
+    gl.addColorStop(0, `hsla(${(dx+40)*3},80%,70%,0.3)`);
+    gl.addColorStop(1, 'transparent');
+    ctx.fillStyle = gl;
+    ctx.fillRect(ox+dx-20, oy-68, 40, 40);
+  });
+}
+
+function drawBunting(b, ox, oy) {
+  const colors = ['#ff8080','#80c0ff','#ffe080','#c8a0ff','#80ffb0'];
+  for (let i = 0; i < Math.floor(b.w/80); i++) {
+    const x1 = ox + i*80;
+    const x2 = ox + (i+1)*80;
+    ctx.strokeStyle = 'rgba(180,160,255,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, oy);
+    ctx.quadraticCurveTo((x1+x2)/2, oy+20, x2, oy);
+    ctx.stroke();
+    // Triangle flag
+    ctx.fillStyle = colors[i%colors.length];
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.moveTo((x1+x2)/2 - 8, oy + 10);
+    ctx.lineTo((x1+x2)/2 + 8, oy + 10);
+    ctx.lineTo((x1+x2)/2, oy + 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawPath(p, ox, oy) {
+  ctx.fillStyle = 'rgba(180,160,220,0.12)';
+  ctx.beginPath();
+  ctx.roundRect(ox, oy - 4, p.w, 4, 2);
+  ctx.fill();
+}
+
+function drawCharacters(t) {
+  const gy = groundY - state.camY;
+  state.characters.forEach(ch => {
+    const cx = ch.x - state.camX;
+    if (cx < -60 || cx > W + 60) return;
+    ch.phase += 0.02;
+    drawCharacter(ch, cx, gy, t);
+    // Move walkers
+    if (ch.type === 'walker') {
+      ch.x += ch.dir * ch.speed;
+      if (ch.x < 0) { ch.x = WORLD_WIDTH; }
+      if (ch.x > WORLD_WIDTH) { ch.x = 0; }
+    }
+  });
+}
+
+function drawCharacter(ch, cx, cy, t) {
+  ctx.save();
+  const bob = Math.sin(ch.phase * 2) * (ch.type==='walker' ? 1.5 : 0.4);
+  switch(ch.type) {
+    case 'walker': drawWalker(ch, cx, cy + bob); break;
+    case 'couple': drawCouple(ch, cx, cy + bob); break;
+    case 'looker': drawLooker(ch, cx, cy + bob, t); break;
+    case 'child': drawChild(ch, cx, cy + bob, t); break;
+    case 'cat': drawCat(ch, cx, cy + bob, t); break;
+    case 'reader': drawReader(ch, cx, cy + bob); break;
+    case 'releaser': drawReleaser(ch, cx, cy + bob, t); break;
+  }
+  ctx.restore();
+}
+
+function drawSimplePerson(x, y, bodyColor, headColor, scale=1) {
+  // Head
+  ctx.fillStyle = headColor || '#f5c5a0';
+  ctx.beginPath(); ctx.arc(x, y - 32*scale, 7*scale, 0, Math.PI*2); ctx.fill();
+  // Body
+  ctx.fillStyle = bodyColor || '#9080c0';
+  ctx.beginPath(); ctx.roundRect(x-6*scale, y-26*scale, 12*scale, 18*scale, 3*scale); ctx.fill();
+  // Legs
+  ctx.fillStyle = '#5a4a6a';
+  ctx.beginPath(); ctx.roundRect(x-5*scale, y-10*scale, 4*scale, 12*scale, 2*scale); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x+1*scale, y-10*scale, 4*scale, 12*scale, 2*scale); ctx.fill();
+}
+
+function drawWalker(ch, cx, cy) {
+  ctx.save();
+  if (ch.dir < 0) { ctx.scale(-1,1); cx = -cx; }
+  const legSwing = Math.sin(ch.phase*4)*6;
+  ctx.fillStyle = '#f5c5a0';
+  ctx.beginPath(); ctx.arc(cx, cy-32, 7, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = ch.bodyColor;
+  ctx.beginPath(); ctx.roundRect(cx-5, cy-26, 10, 18, 3); ctx.fill();
+  // Walking legs
+  ctx.fillStyle = '#5a4a6a';
+  ctx.save(); ctx.translate(cx-3, cy-10);
+  ctx.rotate(legSwing*0.08); ctx.beginPath(); ctx.roundRect(0,0,4,12,2); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(cx+1, cy-10);
+  ctx.rotate(-legSwing*0.08); ctx.beginPath(); ctx.roundRect(0,0,4,12,2); ctx.fill(); ctx.restore();
+  ctx.restore();
+}
+
+function drawCouple(ch, cx, cy) {
+  drawSimplePerson(cx - 14, cy, '#c080d0', '#f5c5a0');
+  drawSimplePerson(cx + 14, cy, '#6080d0', '#f0b890');
+  // Holding hands
+  ctx.strokeStyle = '#f5c5a0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, cy - 18);
+  ctx.lineTo(cx + 8, cy - 18);
+  ctx.stroke();
+}
+
+function drawLooker(ch, cx, cy, t) {
+  drawSimplePerson(cx, cy, ch.bodyColor, '#f5c5a0');
+  // Looking up - arm raised
+  ctx.strokeStyle = ch.bodyColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx + 5, cy - 22);
+  ctx.lineTo(cx + 14, cy - 34 + Math.sin(t*0.5)*2);
+  ctx.stroke();
+}
+
+function drawChild(ch, cx, cy, t) {
+  // Small child chasing fireflies
+  const bob2 = Math.sin(ch.phase*3)*2;
+  ctx.fillStyle = '#f5c5a0';
+  ctx.beginPath(); ctx.arc(cx, cy-24+bob2, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e0b0f0';
+  ctx.beginPath(); ctx.roundRect(cx-4, cy-20+bob2, 8, 14, 2); ctx.fill();
+  // Tiny firefly
+  const fx = cx + 20 + Math.sin(t*1.5)*15;
+  const fy = cy - 28 + Math.cos(t*1.2)*10;
+  ctx.fillStyle = 'rgba(180,255,120,0.9)';
+  ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI*2); ctx.fill();
+  const fg = ctx.createRadialGradient(fx,fy,0,fx,fy,10);
+  fg.addColorStop(0,'rgba(180,255,120,0.4)');
+  fg.addColorStop(1,'transparent');
+  ctx.fillStyle=fg; ctx.fillRect(fx-10,fy-10,20,20);
+}
+
+function drawCat(ch, cx, cy, t) {
+  const tailSway = Math.sin(ch.phase)*8;
+  // Body
+  ctx.fillStyle = '#c0a880';
+  ctx.beginPath(); ctx.ellipse(cx, cy-8, 10, 7, 0, 0, Math.PI*2); ctx.fill();
+  // Head
+  ctx.beginPath(); ctx.arc(cx+8, cy-14, 7, 0, Math.PI*2); ctx.fill();
+  // Ears
+  ctx.fillStyle = '#d0b890';
+  ctx.beginPath(); ctx.moveTo(cx+5, cy-18); ctx.lineTo(cx+7, cy-24); ctx.lineTo(cx+11, cy-18); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx+9, cy-18); ctx.lineTo(cx+13, cy-24); ctx.lineTo(cx+15, cy-18); ctx.fill();
+  // Eyes
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cx+6, cy-15, 2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+10, cy-15, 2, 0, Math.PI*2); ctx.fill();
+  // Tail
+  ctx.strokeStyle = '#c0a880'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx-10, cy-6);
+  ctx.quadraticCurveTo(cx-20, cy-12+tailSway, cx-18, cy-22+tailSway);
+  ctx.stroke();
+}
+
+function drawReader(ch, cx, cy) {
+  drawSimplePerson(cx, cy - 14, ch.bodyColor, '#f5c5a0');
+  // Sitting posture - bench implied
+  ctx.fillStyle = '#c8a060';
+  ctx.beginPath();
+  ctx.roundRect(cx - 10, cy - 20, 20, 14, 2);
+  ctx.fill();
+  // Book
+  ctx.fillStyle = '#e0d0ff';
+  ctx.beginPath();
+  ctx.roundRect(cx + 4, cy - 28, 14, 10, 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(100,80,160,0.5)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.moveTo(cx+11, cy-28); ctx.lineTo(cx+11, cy-18); ctx.stroke();
+}
+
+function drawReleaser(ch, cx, cy, t) {
+  drawSimplePerson(cx, cy, ch.bodyColor, '#f5c5a0');
+  // Raised arm with mini lantern
+  ctx.strokeStyle = ch.bodyColor; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx-5, cy-22);
+  ctx.lineTo(cx - 15 + Math.sin(t*0.4)*2, cy - 36);
+  ctx.stroke();
+  // Mini lantern
+  const lx = cx-16+Math.sin(t*0.4)*2;
+  const ly = cy - 44 - Math.abs(Math.sin(t*0.4))*4;
+  ctx.fillStyle = '#ffd700';
+  ctx.beginPath(); ctx.ellipse(lx, ly, 5, 7, 0, 0, Math.PI*2); ctx.fill();
+  const lg = ctx.createRadialGradient(lx,ly,0,lx,ly,15);
+  lg.addColorStop(0,'rgba(255,200,50,0.4)');
+  lg.addColorStop(1,'transparent');
+  ctx.fillStyle=lg; ctx.fillRect(lx-15,ly-15,30,30);
+}
+
+function drawLanterns(t) {
+  state.lanterns.forEach(l => {
+    // Float up toward targetY
+    if (l.y > l.targetY) {
+      l.y -= 0.18 + Math.random()*0.04;
+    }
+    const lx = l.x - state.camX;
+    const ly = l.y - state.camY;
+    if (lx < -80 || lx > W + 80 || ly > H + 40) return;
+
+    const windExtra = state.windStrength * Math.sin(t*0.4 + l.phase*0.5);
+    const sway = Math.sin(t*0.7 + l.phase) * l.swayAmp + windExtra;
+    const glow = 0.7 + 0.3*Math.sin(t*1.2 + l.phase);
+
+    ctx.save();
+    // Glow halo
+    const halo = ctx.createRadialGradient(lx+sway, ly, 0, lx+sway, ly, 55);
+    halo.addColorStop(0, l.glow + '60');
+    halo.addColorStop(0.4, l.glow + '25');
+    halo.addColorStop(1, 'transparent');
+    ctx.fillStyle = halo;
+    ctx.fillRect(lx+sway-55, ly-55, 110, 110);
+
+    // Lantern body
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = l.color;
+    ctx.beginPath();
+    ctx.ellipse(lx+sway, ly, 12, 18, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Top ring
+    ctx.strokeStyle = 'rgba(255,255,220,0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(lx+sway, ly-15, 6, 3, 0, 0, Math.PI*2);
+    ctx.stroke();
+
+    // Flame inside
+    ctx.fillStyle = `rgba(255,240,150,${glow*0.9})`;
+    ctx.beginPath();
+    ctx.ellipse(lx+sway, ly, 4, 7, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // String
+    ctx.strokeStyle = 'rgba(200,180,140,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx+sway-4, ly+18);
+    ctx.lineTo(lx+sway, ly+26);
+    ctx.lineTo(lx+sway+4, ly+18);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  });
+}
+
+function drawParticles(t) {
+  state.particles = state.particles.filter(p => p.alpha > 0.02);
+  state.particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy -= 0.03;
+    p.alpha *= 0.96;
+    const px = p.x - state.camX;
+    const py = p.y - state.camY;
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(0.01, p.r), 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function spawnStardust(worldX, worldY) {
+  for (let i = 0; i < 20; i++) {
+    const a = Math.random()*Math.PI*2;
+    const speed = 0.5 + Math.random()*2;
+    state.particles.push({
+      x: worldX, y: worldY,
+      vx: Math.cos(a)*speed*0.4,
+      vy: -Math.abs(Math.sin(a)*speed) - 0.5,
+      r: 1 + Math.random()*2.5,
+      alpha: 0.8 + Math.random()*0.2,
+      color: `hsl(${200+Math.random()*80},80%,80%)`
+    });
+  }
+}
+
+
+// ============================================================
+// FEATURE 1 — LANTERN WARMTH MEMORY
+// ============================================================
+function showLanternPopup(l, px, py) {
+  state.activeLanternId = l.id;
+  document.getElementById('popup-wish').textContent = '"' + l.wish + '"';
+  const meta = [l.name];
+  if (l.country) meta.push(l.country);
+  document.getElementById('popup-meta').textContent = '— ' + meta.join(' • ');
+
+  // Warmth memory
+  const warmthEl = document.getElementById('popup-warmth');
+  warmthEl.textContent = state.supportedLanterns.includes(l.id)
+    ? '🤍 You once sent light to this wish.'
+    : '';
+
+  const popup = document.getElementById('lantern-popup');
+  let left = Math.min(px + 20, W - 340);
+  let top = Math.max(py - 170, 60);
+  popup.style.left = left + 'px';
+  popup.style.top = top + 'px';
+  popup.classList.add('open');
+}
+
+// ============================================================
+// FEATURE 2 — GENTLE WIND SYSTEM
+// ============================================================
+let windTimer = 0;
+function updateWind(t) {
+  // Every ~20-40s pick a new wind target
+  windTimer -= 0.016;
+  if (windTimer <= 0) {
+    state.windTarget = (Math.random() - 0.5) * 2.2; // -1.1 to +1.1 extra sway
+    windTimer = 20 + Math.random() * 20;
+  }
+  // Smooth lerp
+  state.windStrength += (state.windTarget - state.windStrength) * 0.003;
+  state.windPhase = t;
+}
+
+// ============================================================
+// FEATURE 3 — LANTERN CLUSTER SPACING
+// Applied during lantern spawn (spread logic) and drawing (offset)
+// ============================================================
+function clusterOffset(lantern, allLanterns) {
+  // Push apart lanterns within 40px of each other
+  let ox = 0, oy = 0;
+  allLanterns.forEach(other => {
+    if (other.id === lantern.id) return;
+    const dx = lantern.x - other.x;
+    const dy = lantern.y - other.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < 44 && dist > 0.1) {
+      const force = (44 - dist) / 44;
+      ox += (dx / dist) * force * 0.4;
+      oy += (dy / dist) * force * 0.4;
+    }
+  });
+  return { ox, oy };
+}
+
+// ============================================================
+// FEATURE 4 — EASTER EGGS (owl, extra cat, firefly bush)
+// Added into the world as special ground objects
+// ============================================================
+function addEasterEggs() {
+  // Owl in tree at park zone
+  state.groundObjects.push({type:'owl', x: 1340, y: 0, phase: 0});
+  // Firefly bush cluster
+  state.groundObjects.push({type:'fireflybush', x: 1800, y: 0, phase: Math.random()*Math.PI*2});
+  // Extra couple on bench looking up
+  state.groundObjects.push({type:'ownlooker', x: 2600, y: 0, phase: 0});
+  // Child pointing at lanterns
+  state.groundObjects.push({type:'pointer', x: 4200, y: 0, phase: Math.random()*Math.PI*2});
+  // Second owl at village
+  state.groundObjects.push({type:'owl', x: 4650, y: 0, phase: Math.PI});
+  // Firefly bush at festival
+  state.groundObjects.push({type:'fireflybush', x: 5400, y: 0, phase: 1.2});
+}
+
+function drawOwl(obj, ox, oy, t) {
+  // Sits on a branch ~60px above ground
+  const by = oy - 65;
+  const blink = Math.sin(t * 0.4 + obj.phase) > 0.96; // blink occasionally
+  // Body
+  ctx.fillStyle = '#7a6040';
+  ctx.beginPath(); ctx.ellipse(ox, by, 9, 13, 0, 0, Math.PI*2); ctx.fill();
+  // Head
+  ctx.fillStyle = '#8a7050';
+  ctx.beginPath(); ctx.arc(ox, by - 14, 8, 0, Math.PI*2); ctx.fill();
+  // Ear tufts
+  ctx.fillStyle = '#6a5030';
+  ctx.beginPath(); ctx.moveTo(ox-5, by-20); ctx.lineTo(ox-3, by-26); ctx.lineTo(ox-1, by-20); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ox+1, by-20); ctx.lineTo(ox+3, by-26); ctx.lineTo(ox+5, by-20); ctx.fill();
+  // Eyes
+  if (!blink) {
+    ctx.fillStyle = '#ffe080';
+    ctx.beginPath(); ctx.arc(ox-3, by-14, 3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ox+3, by-14, 3, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1a1020';
+    ctx.beginPath(); ctx.arc(ox-3, by-14, 1.5, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ox+3, by-14, 1.5, 0, Math.PI*2); ctx.fill();
+  } else {
+    // Closed eyes
+    ctx.strokeStyle = '#6a5030'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ox-5, by-14); ctx.lineTo(ox-1, by-14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox+1, by-14); ctx.lineTo(ox+5, by-14); ctx.stroke();
+  }
+  // Beak
+  ctx.fillStyle = '#c08030';
+  ctx.beginPath(); ctx.moveTo(ox-2, by-12); ctx.lineTo(ox+2, by-12); ctx.lineTo(ox, by-9); ctx.fill();
+  // Branch
+  ctx.strokeStyle = '#5a4020'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(ox-20, by+12); ctx.lineTo(ox+20, by+12); ctx.stroke();
+  // Glow from eyes
+  const eg = ctx.createRadialGradient(ox, by-14, 0, ox, by-14, 20);
+  eg.addColorStop(0, 'rgba(255,220,80,0.12)');
+  eg.addColorStop(1, 'transparent');
+  ctx.fillStyle = eg; ctx.fillRect(ox-20, by-34, 40, 40);
+}
+
+function drawFireflyBush(obj, ox, oy, t) {
+  // Bush
+  ctx.fillStyle = '#3a5a30';
+  ctx.beginPath(); ctx.ellipse(ox, oy - 14, 22, 14, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4a6a40';
+  ctx.beginPath(); ctx.ellipse(ox - 10, oy - 18, 16, 12, -0.3, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(ox + 10, oy - 18, 16, 12, 0.3, 0, Math.PI*2); ctx.fill();
+  // 4 fireflies orbiting the bush
+  for (let i = 0; i < 4; i++) {
+    const angle = t * 0.4 + obj.phase + i * Math.PI * 0.5;
+    const r = 18 + Math.sin(t*0.8+i) * 8;
+    const fx = ox + Math.cos(angle) * r;
+    const fy = (oy - 20) + Math.sin(angle * 1.3) * 12;
+    const bri = 0.5 + 0.5 * Math.sin(t * 2.5 + i * 1.2);
+    ctx.fillStyle = `rgba(180,255,100,${bri * 0.9})`;
+    ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI*2); ctx.fill();
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 12);
+    fg.addColorStop(0, `rgba(180,255,80,${bri * 0.35})`);
+    fg.addColorStop(1, 'transparent');
+    ctx.fillStyle = fg; ctx.fillRect(fx-12, fy-12, 24, 24);
+  }
+}
+
+function drawLanternPointer(obj, ox, oy, t) {
+  // Child pointing up at lanterns
+  const bob = Math.sin(t * 1.2 + obj.phase) * 1.5;
+  ctx.fillStyle = '#f5c5a0';
+  ctx.beginPath(); ctx.arc(ox, oy - 26 + bob, 6, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#a0d0ff';
+  ctx.beginPath(); ctx.roundRect(ox-5, oy-21+bob, 10, 14, 2); ctx.fill();
+  // Pointing arm
+  ctx.strokeStyle = '#f5c5a0'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(ox+4, oy-17+bob);
+  ctx.lineTo(ox+18, oy-36+bob + Math.sin(t*0.5)*3);
+  ctx.stroke();
+  // Excitement sparkles above
+  for (let i = 0; i < 3; i++) {
+    const sx = ox + 14 + i*8 + Math.sin(t*1.5+i)*4;
+    const sy = oy - 48 + bob + Math.cos(t*1.2+i)*5;
+    const a = 0.3 + 0.4*Math.sin(t*2+i);
+    ctx.fillStyle = `rgba(255,230,100,${a})`;
+    ctx.beginPath(); ctx.arc(sx, sy, 1.5, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+// ============================================================
+// FEATURE 5 — RETURNING USER MESSAGE
+// ============================================================
+function checkReturningUser() {
+  const lastVisit = localStorage.getItem('whisper_last_visit');
+  const today = new Date().toDateString();
+  localStorage.setItem('whisper_last_visit', today);
+  if (lastVisit && lastVisit !== today) {
+    setTimeout(() => {
+      const el = document.getElementById('returning-msg');
+      el.textContent = 'Welcome back. The sky remembers you.';
+      el.style.opacity = '1';
+      setTimeout(() => { el.style.opacity = '0'; }, 5000);
+    }, 2200);
+  }
+}
+
+// ============================================================
+// FEATURE 6 — LANTERN REFLECTIONS IN WATER
+// ============================================================
+function drawWaterReflections(t) {
+  // Find all lake objects and draw reflections for lanterns above them
+  state.groundObjects.forEach(obj => {
+    if (obj.type !== 'lake') return;
+    const lox = obj.x - state.camX;
+    const loy = (groundY - 20) - state.camY; // lake surface y on screen
+    const lakeLeft = lox - obj.w/2;
+    const lakeRight = lox + obj.w/2;
+    const lakeSurfaceY = loy;
+
+    state.lanterns.forEach(l => {
+      const lx = l.x - state.camX;
+      const ly = l.y - state.camY;
+      if (lx < lakeLeft - 20 || lx > lakeRight + 20) return;
+      if (ly > lakeSurfaceY) return;
+
+      const distAbove = lakeSurfaceY - ly;
+      const reflAlpha = Math.max(0, 0.35 - distAbove * 0.0012);
+      if (reflAlpha <= 0) return;
+
+      const sway = Math.sin(t*0.7 + l.phase) * l.swayAmp * 0.5;
+      const ripple = Math.sin(t * 1.8 + lx * 0.05) * 2.5;
+
+      // Reflected lantern (flipped, blurred via shadow)
+      const reflY = lakeSurfaceY + (lakeSurfaceY - ly) * 0.3;
+      if (reflY > lakeSurfaceY + 35) return;
+
+      ctx.save();
+      ctx.globalAlpha = reflAlpha;
+      // Clip to lake area
+      ctx.beginPath();
+      ctx.ellipse(lox, lakeSurfaceY, obj.w/2, 18, 0, 0, Math.PI*2);
+      ctx.clip();
+
+      // Glow blob
+      const rg = ctx.createRadialGradient(lx+sway+ripple, reflY, 0, lx+sway+ripple, reflY, 30);
+      rg.addColorStop(0, l.glow + '70');
+      rg.addColorStop(1, 'transparent');
+      ctx.fillStyle = rg;
+      ctx.fillRect(lx+sway+ripple-30, reflY-20, 60, 40);
+
+      // Ripple streaks
+      for (let ri = 0; ri < 3; ri++) {
+        const ry = reflY + ri * 5 + Math.sin(t*1.5 + ri)*2;
+        const rw = (10 - ri*2) + Math.sin(t*2+ri)*3;
+        ctx.fillStyle = l.color + '40';
+        ctx.beginPath();
+        ctx.ellipse(lx+sway+ripple, ry, rw, 1.5, 0, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+  });
+}
+
+// ============================================================
+// FEATURE 7 — LIVE VISITOR FIREFLIES
+// ============================================================
+function initFireflies() {
+  state.fireflies = [];
+  const count = Math.min(state.onlineCount, 15);
+  for (let i = 0; i < count; i++) {
+    state.fireflies.push({
+      x: Math.random() * WORLD_WIDTH,
+      y: 0, // will be set relative to groundY in draw
+      yOff: -10 - Math.random() * 50,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.12,
+      phase: Math.random() * Math.PI * 2,
+      glowSpeed: 1.5 + Math.random() * 1.5,
+      color: Math.random() > 0.5 ? 'rgba(180,255,120,' : 'rgba(200,240,255,'
+    });
+  }
+}
+
+function drawFireflies(t) {
+  // Gently update online-driven firefly count
+  if (state.frameCount % 400 === 0) {
+    const delta = Math.floor(Math.random()*3) - 1;
+    state.onlineCount = Math.max(1, Math.min(20, state.onlineCount + delta));
+    document.getElementById('count-num').textContent = state.onlineCount;
+    // Add or remove firefly
+    if (delta > 0 && state.fireflies.length < state.onlineCount) {
+      state.fireflies.push({
+        x: state.camX + Math.random() * W,
+        yOff: -10 - Math.random() * 50,
+        vx: (Math.random()-0.5)*0.25, vy: (Math.random()-0.5)*0.12,
+        phase: Math.random()*Math.PI*2, glowSpeed: 1.5+Math.random()*1.5,
+        color: Math.random()>0.5 ? 'rgba(180,255,120,' : 'rgba(200,240,255,'
+      });
+    } else if (delta < 0 && state.fireflies.length > 1) {
+      state.fireflies.pop();
+    }
+  }
+
+  const gy = groundY - state.camY;
+  state.fireflies.forEach(ff => {
+    // Wander
+    ff.x += ff.vx + Math.sin(t*0.3 + ff.phase)*0.15;
+    ff.yOff += ff.vy + Math.cos(t*0.25 + ff.phase)*0.08;
+    ff.yOff = Math.max(-70, Math.min(-6, ff.yOff));
+    // Wrap x in world
+    if (ff.x < 0) ff.x += WORLD_WIDTH;
+    if (ff.x > WORLD_WIDTH) ff.x -= WORLD_WIDTH;
+
+    const fx = ff.x - state.camX;
+    if (fx < -20 || fx > W + 20) return;
+    const fy = gy + ff.yOff;
+
+    const bri = 0.45 + 0.55 * Math.sin(t * ff.glowSpeed + ff.phase);
+    ctx.save();
+    ctx.globalAlpha = bri * 0.85;
+    ctx.fillStyle = ff.color + '1)';
+    ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI*2); ctx.fill();
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 14);
+    fg.addColorStop(0, ff.color + (bri * 0.4).toFixed(2) + ')');
+    fg.addColorStop(1, 'transparent');
+    ctx.fillStyle = fg; ctx.fillRect(fx-14, fy-14, 28, 28);
+    ctx.restore();
+  });
+}
+
+// ============================================================
+// FEATURE 8 — "SOMEONE JUST MADE A WISH" INDICATOR
+// ============================================================
+function showNewWishIndicator() {
+  const el = document.getElementById('new-wish-indicator');
+  el.style.opacity = '1';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 3500);
+}
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+let lastTime = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const t = ts * 0.001;
+  state.frameCount++;
+
+  // Smooth camera
+  state.camX += (state.targetCamX - state.camX) * 0.08;
+  state.camY += (state.targetCamY - state.camY) * 0.08;
+  // Clamp
+  state.targetCamX = Math.max(0, Math.min(WORLD_WIDTH - W, state.targetCamX));
+  state.targetCamY = Math.max(-(groundY * 0.8), Math.min(0, state.targetCamY));
+  state.camX = Math.max(0, Math.min(WORLD_WIDTH - W, state.camX));
+  state.camY = Math.max(-(groundY * 0.8), Math.min(0, state.camY));
+
+  updateWind(t);
+
+  ctx.clearRect(0, 0, W, H);
+  drawSky();
+  drawStars(t);
+  drawShootingStars(t);
+  drawClouds(t);
+  drawGround();
+  drawGroundObjects(t);
+  drawWaterReflections(t);
+  drawCharacters(t);
+  drawLanterns(t);
+  drawFireflies(t);
+  drawParticles(t);
+}
+
+// ============================================================
+// CAMERA DRAG
+// ============================================================
+let pointerDown = false;
+let lastPX = 0, lastPY = 0;
+let velX = 0, velY = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  // Check if click on shooting star
+  const wx = e.clientX + state.camX;
+  const wy = e.clientY + state.camY;
+
+  // Check lantern click
+  let clickedLantern = null;
+  for (const l of state.lanterns) {
+    const lx = l.x - state.camX;
+    const ly = l.y - state.camY;
+    if (Math.hypot(e.clientX - lx, e.clientY - ly) < 22) {
+      clickedLantern = l;
+      break;
+    }
+  }
+  if (clickedLantern) {
+    showLanternPopup(clickedLantern, e.clientX, e.clientY);
+    return;
+  }
+
+  // Check shooting star click
+  for (const ss of state.shootingStars) {
+    const sx = ss.x - state.camX;
+    const sy = ss.y - state.camY;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) < 30) {
+      showStarMessage();
+      return;
+    }
+  }
+
+  pointerDown = true;
+  lastPX = e.clientX; lastPY = e.clientY;
+  velX = 0; velY = 0;
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!pointerDown) return;
+  const dx = e.clientX - lastPX;
+  const dy = e.clientY - lastPY;
+  velX = dx * 0.6;
+  velY = dy * 0.6;
+  state.targetCamX -= dx;
+  state.targetCamY -= dy;
+  lastPX = e.clientX; lastPY = e.clientY;
+});
+
+canvas.addEventListener('pointerup', () => {
+  pointerDown = false;
+  // Momentum
+  if (Math.abs(velX) > 1 || Math.abs(velY) > 1) {
+    let vx = -velX, vy = -velY;
+    const momentum = setInterval(() => {
+      state.targetCamX += vx;
+      state.targetCamY += vy;
+      vx *= 0.92; vy *= 0.92;
+      if (Math.abs(vx) < 0.5 && Math.abs(vy) < 0.5) clearInterval(momentum);
+    }, 16);
+  }
+});
+
+// Touch
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t0 = e.touches[0]; pointerDown = true; lastPX = t0.clientX; lastPY = t0.clientY; velX=velY=0; }, {passive:false});
+canvas.addEventListener('touchmove', e => { e.preventDefault(); const t0 = e.touches[0]; const dx = t0.clientX - lastPX; const dy = t0.clientY - lastPY; velX=dx*0.6; velY=dy*0.6; state.targetCamX -= dx; state.targetCamY -= dy; lastPX=t0.clientX; lastPY=t0.clientY; }, {passive:false});
+canvas.addEventListener('touchend', () => { pointerDown = false; });
+
+// ============================================================
+// WISH SYSTEM
+// ============================================================
+function openWishModal() {
+  checkDailyReset();
+  document.getElementById('wish-modal').classList.add('open');
+  document.getElementById('wish-text').focus();
+}
+
+function closeWishModal() {
+  document.getElementById('wish-modal').classList.remove('open');
+  document.getElementById('wish-text').value = '';
+  document.getElementById('wish-name').value = '';
+  document.getElementById('wish-country').value = '';
+  document.getElementById('wish-error').style.display = 'none';
+  document.getElementById('char-left').textContent = '200';
+}
+
+document.getElementById('wish-text').addEventListener('input', function() {
+  document.getElementById('char-left').textContent = 200 - this.value.length;
+});
+
+function containsBadContent(text) {
+  const lower = text.toLowerCase();
+  return BAD_WORDS.some(w => lower.includes(w));
+}
+
+function submitWish() {
+  checkDailyReset();
+  const text = document.getElementById('wish-text').value.trim();
+  const name = document.getElementById('wish-name').value.trim() || 'Anonymous';
+  const country = document.getElementById('wish-country').value.trim();
+  const errEl = document.getElementById('wish-error');
+
+  if (!text) { errEl.textContent = 'Please write your wish first.'; errEl.style.display='block'; return; }
+  if (containsBadContent(text)) {
+    errEl.textContent = 'Please keep your wish kind and gentle. Try rewriting it.';
+    errEl.style.display='block'; return;
+  }
+
+  if (state.wishesSentToday >= MAX_WISHES_PER_DAY) {
+    closeWishModal();
+    showToast("You have shared many wishes today.\nPlease come back tomorrow to release more. 🌙");
+    return;
+  }
+
+  errEl.style.display = 'none';
+
+  const colorSet = LANTERN_COLORS[Math.floor(Math.random()*LANTERN_COLORS.length)];
+  const spawnX = state.camX + W/2 + (Math.random()-0.5)*200;
+  const spawnY = groundY + 30;
+
+  const lantern = {
+    id: 'l_' + (++state.nextId),
+    x: spawnX, y: spawnY,
+    targetY: 60 + Math.random()*120,
+    wish: text, name, country,
+    color: colorSet.main, glow: colorSet.glow,
+    phase: Math.random()*Math.PI*2,
+    swayAmp: 2 + Math.random()*4,
+    reactions: {}, alpha: 1, born: Date.now()
+  };
+
+  // Spread apart from nearby lanterns
+  let spreadAttempts = 0;
+  while (spreadAttempts < 8) {
+    const nearby = state.lanterns.filter(ol => Math.abs(ol.x - lantern.x) < 50 && Math.abs(ol.y - lantern.y) < 50);
+    if (nearby.length === 0) break;
+    lantern.x += (Math.random()-0.5)*60;
+    spreadAttempts++;
+  }
+  state.lanterns.push(lantern);
+  state.myLanternIds.push(lantern.id);
+  localStorage.setItem('whisper_my_lanterns', JSON.stringify(state.myLanternIds));
+
+  state.wishesSentToday++;
+  localStorage.setItem('whisper_count', state.wishesSentToday);
+  localStorage.setItem('whisper_date', state.wishesDate);
+
+  // Stardust effect
+  spawnStardust(spawnX, spawnY - 40);
+
+  closeWishModal();
+  showToast('Your wish is floating into the sky ✦');
+  // Notify other visitors (simulated)
+  setTimeout(showNewWishIndicator, 800 + Math.random()*4000);
+}
+
+document.getElementById('wish-btn').onclick = openWishModal;
+document.getElementById('wish-close').onclick = closeWishModal;
+document.getElementById('wish-modal').onclick = e => { if (e.target === document.getElementById('wish-modal')) closeWishModal(); };
+document.getElementById('wish-submit').onclick = submitWish;
+
+// ============================================================
+// LANTERN POPUP
+// ============================================================
+// showLanternPopup is defined in the features block above (Feature 1)
+
+document.getElementById('popup-close').onclick = () => {
+  document.getElementById('lantern-popup').classList.remove('open');
+  state.activeLanternId = null;
+};
+
+document.querySelectorAll('.react-btn').forEach(btn => {
+  btn.onclick = () => {
+    const r = btn.dataset.r;
+    const l = state.lanterns.find(ln => ln.id === state.activeLanternId);
+    if (!l) return;
+    l.reactions[r] = (l.reactions[r] || 0) + 1;
+    // Remember this support
+    if (!state.supportedLanterns.includes(l.id)) {
+      state.supportedLanterns.push(l.id);
+      localStorage.setItem('whisper_supported', JSON.stringify(state.supportedLanterns));
+    }
+    // Sparkle
+    spawnStardust(l.x, l.y);
+    showToast(REACTIONS[r] + ' Sending your warmth…');
+    document.getElementById('lantern-popup').classList.remove('open');
+  };
+});
+
+// ============================================================
+// FIND MY LANTERNS
+// ============================================================
+document.getElementById('find-btn').onclick = () => {
+  const myLanterns = state.lanterns.filter(l => state.myLanternIds.includes(l.id));
+  if (myLanterns.length === 0) {
+    showToast("You haven't released any wishes yet tonight.");
+    return;
+  }
+  const first = myLanterns[myLanterns.length - 1];
+  state.targetCamX = Math.max(0, first.x - W/2);
+  state.targetCamY = Math.max(-(groundY*0.8), first.y - H*0.6);
+  showToast('Navigating to your lantern ✦');
+};
+
+// ============================================================
+// SHOOTING STAR MESSAGE
+// ============================================================
+function showStarMessage() {
+  const msg = STAR_MESSAGES[Math.floor(Math.random()*STAR_MESSAGES.length)];
+  const el = document.getElementById('star-msg');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 3500);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+
+// ============================================================
+// WELCOME
+// ============================================================
+function generateWelcomeStars() {
+  const container = document.getElementById('welcome-stars');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'w-star';
+    const size = Math.random()*2+0.5;
+    s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s;animation-duration:${2+Math.random()*3}s`;
+    container.appendChild(s);
+  }
+}
+
+document.getElementById('enter-btn').onclick = () => {
+  const welcome = document.getElementById('welcome');
+  welcome.style.opacity = '0';
+  setTimeout(() => { welcome.style.display = 'none'; }, 1500);
+};
+
+// ============================================================
+// INIT
+// ============================================================
+generateWelcomeStars();
+generateStars();
+generateGround();
+generateCharacters();
+generateClouds();
+spawnDemoLanterns();
+addEasterEggs();
+initFireflies();
+checkReturningUser();
+// Simulate occasional wishes from others
+setInterval(() => {
+  if (Math.random() < 0.4) showNewWishIndicator();
+}, 45000 + Math.random()*30000);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
